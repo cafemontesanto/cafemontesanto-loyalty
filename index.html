@@ -80,7 +80,7 @@ html,body{height:100%}
 body{font-family:var(--font);font-weight:400;background:var(--guindo);
   min-height:100dvh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
 .view{display:none;flex-direction:column;align-items:center;
-  width:100%;min-height:100dvh;padding:28px 16px 52px}
+  width:100%;min-height:100dvh;padding:28px 16px calc(52px + env(safe-area-inset-bottom, 0px))}
 .view.active{display:flex}
 .brand{text-align:center;margin-bottom:26px}
 .brand-logo{width:180px;height:auto;margin:0 auto 8px;display:block}
@@ -177,6 +177,9 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
   padding:3px 9px;border-radius:99px;font-weight:400}
 .gc-status-activa{background:#e6f0e8;color:#2a6b3d}
 .gc-status-usada{background:var(--cream-dk);color:var(--muted)}
+.stamp.mid.empty{border:1.5px dashed var(--guindo-lt)}
+.stamp.mid.filled{box-shadow:0 0 0 2px var(--cream-lt),0 0 0 3.5px var(--guindo-lt)}
+.staff-link{background:none;border:none;color:rgba(242,235,229,.38);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;font-family:var(--font);font-weight:200;cursor:pointer;margin-top:22px;padding:14px 22px;-webkit-tap-highlight-color:transparent}
 </style>
 </head>
 <body>
@@ -354,6 +357,7 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
     <button class="btn btn-primary" onclick="registerClient()">Obtener mi tarjeta →</button>
     <button class="btn btn-secondary" onclick="loginClient()">Ya tengo tarjeta</button>
   </div>
+  <button class="staff-link" onclick="goTo('view-login')">Cajero</button>
 </div>
 
 <!-- ══ VIEW 2: TARJETA CLIENTE ═══════════════════════ -->
@@ -375,6 +379,7 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
     </div>
     <div class="stamps-grid" id="card-stamps"></div>
     <div class="progress-track"><div class="progress-fill" id="card-progress" style="width:0%"></div></div>
+    <div class="reward-banner" id="card-mid-banner"></div>
     <div class="reward-banner" id="card-banner">🎉 ¡Lo lograste!</div>
     <div class="reward-msg" id="card-msg">Muestra tu QR al cajero en cada visita</div>
     <div id="card-bday-row" style="display:none;align-items:center;gap:8px;
@@ -392,6 +397,7 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
     onclick="currentClient=null;localStorage.removeItem('ms_current');goTo('view-register')">
     Cerrar sesión
   </button>
+  <button class="staff-link" onclick="goTo('view-login')">Cajero</button>
 </div>
 
 <!-- ══ VIEW 3: PANEL CAJERO ══════════════════════════ -->
@@ -592,6 +598,28 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
         </div>
       </div>
 
+      <!-- Panel recompensa intermedia -->
+      <div id="mid-reward-panel" style="display:none;margin-top:14px;background:var(--cream);
+        border:1.5px solid var(--guindo);border-radius:14px;padding:16px;text-align:center">
+        <div style="font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:200;margin-bottom:6px">Recompensa intermedia</div>
+        <div style="font-size:.95rem;color:var(--guindo);font-weight:400;margin-bottom:4px">
+          ¡<span id="mid-client-name"></span> llegó al sello <span id="mid-goal-num"></span>!
+        </div>
+        <div style="font-size:.82rem;color:var(--guindo);font-weight:200;margin-bottom:14px" id="mid-desc"></div>
+        <div style="display:flex;gap:8px">
+          <button id="mid-deliver-btn" onclick="deliverMidReward()"
+            style="flex:1;padding:11px;border-radius:10px;border:none;cursor:pointer;
+            background:var(--guindo);color:var(--cream);font-family:var(--font);font-size:.85rem;font-weight:400">
+            Sí, entregar
+          </button>
+          <button onclick="laterMidReward()"
+            style="flex:1;padding:11px;border-radius:10px;border:none;cursor:pointer;
+            background:var(--cream-dk);color:var(--guindo);font-family:var(--font);font-size:.85rem;font-weight:200">
+            Más tarde
+          </button>
+        </div>
+      </div>
+
       <!-- Panel recompensa -->
       <div id="reward-panel" style="display:none;margin-top:14px;
         background:var(--guindo);border-radius:14px;padding:18px 16px;text-align:center">
@@ -736,6 +764,14 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
         <label>Descripción de la recompensa</label>
         <input id="cfg-reward" type="text" placeholder="Ej. 14% de descuento" maxlength="60"/>
       </div>
+      <div class="field">
+        <label>Sello de recompensa intermedia (0 = desactivada)</label>
+        <input id="cfg-midgoal" type="number" min="0" max="29" value="4"/>
+      </div>
+      <div class="field">
+        <label>Recompensa intermedia</label>
+        <input id="cfg-midreward" type="text" maxlength="80" placeholder="Ej. Cappuccino de los Cielos gratis"/>
+      </div>
       <button class="btn btn-primary" onclick="saveConfig()">Guardar configuración</button>
     </div>
     <div class="card">
@@ -777,21 +813,13 @@ body{font-family:var(--font);font-weight:400;background:var(--guindo);
   </div>
 </div>
 
-<div style="position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;z-index:10">
-  <button onclick="goTo('view-login')"
-    style="background:none;border:none;color:rgba(242,235,229,.08);font-size:.6rem;
-    cursor:pointer;letter-spacing:.12em;font-family:var(--font);font-weight:200">
-    CAJERO
-  </button>
-</div>
-
 <div id="toast"></div>
 
 <script>
 const SELLO_SRC = document.getElementById('sello-src').src;
 let currentClient=null, foundClient=null, qrInstance=null;
 let html5Scanner=null, scannerRunning=false;
-let cfg = { goal:10, reward:'14% de descuento en tu siguiente consumo' };
+let cfg = { goal:10, reward:'14% de descuento en tu siguiente consumo', midGoal:4, midReward:'Cappuccino de los Cielos o Frappe del Monte gratis' };
 
 function fb(){ return window._fb || null; }
 
@@ -817,6 +845,8 @@ async function loadCfg(){
         const data=snap.data();
         if(data.goal)   cfg.goal=data.goal;
         if(data.reward) cfg.reward=data.reward;
+        if(data.midGoal!==undefined) cfg.midGoal=data.midGoal;
+        if(data.midReward) cfg.midReward=data.midReward;
       } else {
         await fb().setDoc(fb().doc(fb().db,'config','settings'),{goal:cfg.goal,reward:cfg.reward});
       }
@@ -832,8 +862,8 @@ async function saveCfg(){
   const user=fb() ? fb().currentUser : null;
   if(!user) throw new Error('Sin sesión activa. Vuelve a iniciar sesión.');
   const ref=fb().doc(fb().db,'config','settings');
-  await fb().setDoc(ref,{goal:cfg.goal,reward:cfg.reward});
-  LS.saveCfg({goal:cfg.goal,reward:cfg.reward});
+  await fb().setDoc(ref,{goal:cfg.goal,reward:cfg.reward,midGoal:cfg.midGoal,midReward:cfg.midReward});
+  LS.saveCfg({goal:cfg.goal,reward:cfg.reward,midGoal:cfg.midGoal,midReward:cfg.midReward});
 }
 
 window.addEventListener('DOMContentLoaded', async ()=>{
@@ -846,6 +876,7 @@ window.addEventListener('DOMContentLoaded', async ()=>{
       else  localStorage.removeItem('ms_current');
     }catch(e){ localStorage.removeItem('ms_current'); }
   }
+  if(location.hash==='#caja') goTo('view-login');
 });
 
 async function getClient(phone){
@@ -868,6 +899,9 @@ async function saveClient(c){
   if(c.lastVisit      !== undefined) data.lastVisit      = c.lastVisit;
   if(c.totalVisits    !== undefined) data.totalVisits    = c.totalVisits;
   if(c.cyclesCompleted!== undefined) data.cyclesCompleted= c.cyclesCompleted;
+  if(c.midRewardPending   !== undefined) data.midRewardPending   = c.midRewardPending;
+  if(c.midRewardCycle     !== undefined) data.midRewardCycle     = c.midRewardCycle;
+  if(c.midRewardsDelivered!== undefined) data.midRewardsDelivered= c.midRewardsDelivered;
   if(fb()){
     try{
       const ref=fb().doc(fb().db,'clients',key);
@@ -954,7 +988,7 @@ function renderCard(){
   grid.style.gridTemplateColumns='repeat('+(goal<=5?goal:5)+',1fr)';
   for(let i=0;i<goal;i++){
     const div=document.createElement('div');
-    div.className='stamp '+(i<stamps?'filled':'empty');
+    div.className='stamp '+(i<stamps?'filled':'empty')+(midEnabled()&&i===cfg.midGoal-1?' mid':'');
     const img=document.createElement('img'); img.src=SELLO_SRC; img.alt='sello';
     div.appendChild(img); grid.appendChild(div);
   }
@@ -967,9 +1001,19 @@ function renderCard(){
   } else {
     banner.classList.remove('show');
     const left=goal-stamps;
-    msg.textContent=left===1?'¡Solo falta 1 sello!':left+' sellos para: '+cfg.reward;
+    if(midEnabled() && stamps<cfg.midGoal){
+      const l2=cfg.midGoal-stamps;
+      msg.textContent=(l2===1?'¡Solo falta 1 sello':'Te faltan '+l2+' sellos')+' para: '+cfg.midReward;
+    } else {
+      msg.textContent=left===1?'¡Solo falta 1 sello!':left+' sellos para: '+cfg.reward;
+    }
     msg.className='reward-msg';
   }
+  const midB=document.getElementById('card-mid-banner');
+  if(currentClient.midRewardPending){
+    midB.textContent='🎉 ¡Ganaste! '+cfg.midReward+' — muéstralo al cajero';
+    midB.classList.add('show');
+  } else { midB.classList.remove('show'); }
   const bdayRow=document.getElementById('card-bday-row');
   const bdayTxt=document.getElementById('card-bday-txt');
   if(currentClient.bday){
@@ -1270,6 +1314,7 @@ function showFound(){
   document.getElementById('btn-remove').disabled=foundClient.stamps<=0;
   document.getElementById('btn-add').textContent=
     foundClient.stamps>=cfg.goal?'¡Tarjeta completa!':'+ Agregar sello';
+  syncRewardPanels();
 }
 
 function clearFound(){
@@ -1333,9 +1378,12 @@ async function addStamp(){
   const cycleAtVisit   = foundClient.cyclesCompleted || 0;
   const newTotalVisits = (foundClient.totalVisits || 0) + 1;
   const cycleComplete  = stampsAfter >= cfg.goal;
+  // Cruce del sello intermedio (solo una vez por ciclo, no retroactivo)
+  const midReached = midEnabled() && stampsBefore<cfg.midGoal && stampsAfter>=cfg.midGoal && foundClient.midRewardCycle!==cycleAtVisit;
 
   // Actualizar campos en el objeto
   foundClient.stamps       = stampsAfter;
+  if(midReached){ foundClient.midRewardPending=true; foundClient.midRewardCycle=cycleAtVisit; }
   foundClient.totalVisits  = newTotalVisits;
   foundClient.lastVisit    = fb() ? fb().serverTimestamp() : new Date().toISOString();
   if(!foundClient.firstVisit){
@@ -1349,6 +1397,7 @@ async function addStamp(){
     toast('Error al registrar sello. Intenta de nuevo.');
     foundClient.stamps      = stampsBefore;
     foundClient.totalVisits = newTotalVisits - 1;
+    if(midReached){ foundClient.midRewardPending=false; foundClient.midRewardCycle=null; }
     return;
   }
 
@@ -1363,7 +1412,8 @@ async function addStamp(){
         stampsBefore,
         stampsAfter,
         cycleAtVisit,
-        rewardRedeemed: false
+        rewardRedeemed: false,
+        midRewardEarned: midReached
       });
     }catch(ve){
       console.warn('Visita no registrada (sello OK):', ve.message);
@@ -1376,7 +1426,11 @@ async function addStamp(){
   if(cycleComplete){
     showRewardPanel();
   } else {
-    toast('✓ Sello agregado — '+foundClient.name+' ('+foundClient.stamps+'/'+cfg.goal+')');
+    if(midReached){
+      toast('🎉 ¡Sello '+cfg.midGoal+'! Recompensa: '+cfg.midReward);
+    } else {
+      toast('✓ Sello agregado — '+foundClient.name+' ('+foundClient.stamps+'/'+cfg.goal+')');
+    }
   }
 
   if(currentClient && currentClient.id===foundClient.id) currentClient=foundClient;
@@ -1412,6 +1466,7 @@ async function deliverReward(){
           stampsAfter:    0,
           cycleAtVisit:   prevCycles,
           rewardRedeemed: true,
+          rewardType:     'final',
           rewardDesc:     cfg.reward
         });
       }catch(ve){
@@ -1431,6 +1486,63 @@ async function deliverReward(){
   }
 }
 
+function midEnabled(){ return cfg.midGoal>0 && cfg.midGoal<cfg.goal; }
+
+function syncRewardPanels(){
+  const c=foundClient;
+  const full=!!c && c.stamps>=cfg.goal;
+  const mid=!!c && !!c.midRewardPending;
+  if(full){
+    document.getElementById('reward-client-name').textContent=c.name;
+    document.getElementById('reward-desc').textContent=cfg.reward;
+  }
+  if(mid){
+    document.getElementById('mid-client-name').textContent=c.name;
+    document.getElementById('mid-goal-num').textContent=cfg.midGoal;
+    document.getElementById('mid-desc').textContent=cfg.midReward;
+  }
+  document.getElementById('reward-panel').style.display=full?'block':'none';
+  document.getElementById('mid-reward-panel').style.display=mid?'block':'none';
+}
+
+async function deliverMidReward(){
+  if(!foundClient) return;
+  const btn=document.getElementById('mid-deliver-btn');
+  btn.disabled=true; btn.textContent='Procesando…';
+  const prevCount=foundClient.midRewardsDelivered||0;
+  foundClient.midRewardPending=false;
+  foundClient.midRewardsDelivered=prevCount+1;
+  try{
+    foundClient=await saveClient(foundClient);
+    if(fb()){
+      try{
+        const key=foundClient.id||foundClient.phone.replace(/\D/g,'');
+        await fb().addDoc(fb().collection(fb().db,'visits'),{
+          clientId:key, clientName:foundClient.name, date:fb().serverTimestamp(),
+          stampsBefore:foundClient.stamps, stampsAfter:foundClient.stamps,
+          cycleAtVisit:foundClient.cyclesCompleted||0,
+          rewardRedeemed:true, rewardType:'intermedia', rewardDesc:cfg.midReward
+        });
+      }catch(ve){ console.warn('Registro de recompensa intermedia no guardado:', ve.message); }
+    }
+    showFound();
+    toast('✓ Recompensa entregada — '+cfg.midReward);
+    if(currentClient && currentClient.id===foundClient.id) currentClient=foundClient;
+  }catch(e){
+    console.error('Error entregando recompensa intermedia:', e);
+    foundClient.midRewardPending=true;
+    foundClient.midRewardsDelivered=prevCount;
+    toast('Error al procesar. Intenta de nuevo.');
+  }finally{
+    btn.disabled=false; btn.textContent='Sí, entregar';
+  }
+}
+
+function laterMidReward(){
+  document.getElementById('mid-reward-panel').style.display='none';
+  toast('Recompensa intermedia pendiente');
+}
+
 function laterReward(){
   hideRewardPanel();
   toast('Recompensa pendiente — tarjeta completa');
@@ -1444,6 +1556,7 @@ async function removeStamp(){
   if(!foundClient||foundClient.stamps<=0) return;
   if(!confirm('¿Quitar 1 sello a '+foundClient.name+'?\nSellos actuales: '+foundClient.stamps)) return;
   foundClient.stamps--;
+  if(foundClient.midRewardPending && midEnabled() && foundClient.stamps<cfg.midGoal){ foundClient.midRewardPending=false; foundClient.midRewardCycle=null; }
   foundClient=await saveClient(foundClient);
   showFound();
   toast('↩ Sello eliminado — '+foundClient.name+' ('+foundClient.stamps+'/'+cfg.goal+')');
@@ -1468,15 +1581,20 @@ async function loadClients(){
 function showConfig(){
   document.getElementById('cfg-goal').value=cfg.goal;
   document.getElementById('cfg-reward').value=cfg.reward;
+  document.getElementById('cfg-midgoal').value=cfg.midGoal;
+  document.getElementById('cfg-midreward').value=cfg.midReward;
 }
 
 async function saveConfig(){
   const goalVal=Math.max(1,parseInt(document.getElementById('cfg-goal').value)||10);
   const rewardVal=document.getElementById('cfg-reward').value.trim();
   if(!rewardVal){ toast('Escribe una descripción de la recompensa'); return; }
+  let midVal=parseInt(document.getElementById('cfg-midgoal').value); if(isNaN(midVal)||midVal<0) midVal=0;
+  if(midVal>0 && midVal>=goalVal){ toast('El sello intermedio debe ser menor al total de sellos'); return; }
+  const midRewardVal=document.getElementById('cfg-midreward').value.trim()||cfg.midReward;
   const btn=document.querySelector('#staff-config .btn-primary');
   btn.disabled=true; btn.textContent='Guardando…';
-  cfg.goal=goalVal; cfg.reward=rewardVal;
+  cfg.goal=goalVal; cfg.reward=rewardVal; cfg.midGoal=midVal; cfg.midReward=midRewardVal;
   try{
     await saveCfg(); toast('Configuración guardada ✓'); showConfig();
   }catch(e){
